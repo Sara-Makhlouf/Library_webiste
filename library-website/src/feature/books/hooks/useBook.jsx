@@ -4,7 +4,7 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 
-import { bookRepo } from "../repo/bookRepo";
+import { bookRepo } from "../repo/booksRepo";
 
 export const useBooks = (params = {}) => {
   const query = useQuery({
@@ -13,10 +13,14 @@ export const useBooks = (params = {}) => {
   });
 
   return {
-    books: query.data ?? [],
+    books: query.data?.books ?? [],
+    pagination: query.data?.pagination ?? null,
+
     isLoading: query.isLoading,
+    isFetching: query.isFetching,
     isError: query.isError,
     error: query.error,
+
     refetchBooks: query.refetch,
   };
 };
@@ -24,15 +28,20 @@ export const useBooks = (params = {}) => {
 export const useBookDetails = (id) => {
   const query = useQuery({
     queryKey: ["book", id],
+
     queryFn: () => bookRepo.getBookDetails(id),
-    enabled: !!id,
+
+    enabled: Boolean(id),
   });
 
   return {
-    book: query.data,
+    book: query.data ?? null,
+
     isLoading: query.isLoading,
+    isFetching: query.isFetching,
     isError: query.isError,
     error: query.error,
+
     refetchBook: query.refetch,
   };
 };
@@ -40,13 +49,17 @@ export const useBookDetails = (id) => {
 export const useTopBorrowedBooks = () => {
   const query = useQuery({
     queryKey: ["top-borrowed-books"],
+
     queryFn: bookRepo.getTopBorrowedBooks,
   });
 
   return {
     books: query.data ?? [],
+
     isLoading: query.isLoading,
+    isFetching: query.isFetching,
     isError: query.isError,
+    error: query.error,
   };
 };
 
@@ -73,7 +86,9 @@ export const useRateBook = () => {
 
   return {
     rateBook: mutation.mutateAsync,
+
     isRating: mutation.isPending,
+
     ratingError: mutation.error,
   };
 };

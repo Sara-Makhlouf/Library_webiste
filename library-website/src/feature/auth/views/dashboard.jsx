@@ -1,4 +1,5 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
+
 import {
   Box,
   Typography,
@@ -26,18 +27,28 @@ import {
   Close,
   East,
   FormatQuote,
+  Favorite,
+  FavoriteBorder,
+  Star,
+  MenuBook,
 } from "@mui/icons-material";
 
 import { Link, useNavigate } from "react-router-dom";
 
-// =========================
+import { useBooks } from "../../books/hooks/useBook";
+import { useFavorites } from "../../fav/hooks/useFav";
+
+// =====================================================
 // FONTS
-// =========================
+// =====================================================
+
 function useBooklyFonts() {
   useEffect(() => {
     const id = "bookly-fonts";
 
-    if (document.getElementById(id)) return;
+    if (document.getElementById(id)) {
+      return;
+    }
 
     const link = document.createElement("link");
 
@@ -50,9 +61,10 @@ function useBooklyFonts() {
   }, []);
 }
 
-// =========================
+// =====================================================
 // ORNAMENTAL SIDE BORDERS
-// =========================
+// =====================================================
+
 function SideOrnament({ side = "left" }) {
   const flip = side === "right";
 
@@ -67,7 +79,11 @@ function SideOrnament({ side = "left" }) {
         top: 0,
         bottom: 0,
         [side]: 0,
-        width: { xs: 0, md: 30, lg: 40 },
+        width: {
+          xs: 0,
+          md: 30,
+          lg: 40,
+        },
         height: "100%",
         opacity: 0.5,
         pointerEvents: "none",
@@ -127,9 +143,10 @@ function SideOrnament({ side = "left" }) {
   );
 }
 
-// =========================
+// =====================================================
 // HERO ILLUSTRATION
-// =========================
+// =====================================================
+
 function StackedBooksArt() {
   return (
     <Box
@@ -257,9 +274,10 @@ function StackedBooksArt() {
   );
 }
 
-// =========================
-// TORN PAPER DIVIDER
-// =========================
+// =====================================================
+// TORN EDGE
+// =====================================================
+
 function TornEdge({
   fill = "#123018",
   flip = false,
@@ -275,7 +293,9 @@ function TornEdge({
         width: "100%",
         height: 22,
         position: "relative",
-        transform: flip ? "scaleY(-1)" : "none",
+        transform: flip
+          ? "scaleY(-1)"
+          : "none",
       }}
     >
       <path
@@ -286,9 +306,9 @@ function TornEdge({
   );
 }
 
-// =========================
+// =====================================================
 // NAVIGATION
-// =========================
+// =====================================================
 
 const NAV_LINKS = [
   {
@@ -300,7 +320,7 @@ const NAV_LINKS = [
     path: "/cart",
   },
   {
-    label: "Favourate",
+    label: "Favourite",
     path: "/favourites",
   },
   {
@@ -308,144 +328,96 @@ const NAV_LINKS = [
     path: "/settings",
   },
   {
-    label: "Tab to see more",
+    label: "More",
     path: "/more",
   },
 ];
 
-// =========================
-// DATA
-// =========================
+// =====================================================
+// CATEGORY ICONS
+// =====================================================
 
-const CATEGORIES = [
-  {
-    label: "Fiction & Novels",
-    icon: <AutoStories />,
-    count: "312 titles",
-    tone: "#2E7D32",
-  },
-  {
-    label: "Self Development",
-    icon: <Psychology />,
-    count: "148 titles",
-    tone: "#1B5E20",
-  },
-  {
-    label: "Science & Tech",
-    icon: <Science />,
-    count: "96 titles",
-    tone: "#43A047",
-  },
-  {
-    label: "History",
-    icon: <Museum />,
-    count: "204 titles",
-    tone: "#2E7D32",
-  },
-  {
-    label: "Children's Books",
-    icon: <ChildCare />,
-    count: "77 titles",
-    tone: "#1B5E20",
-  },
+const CATEGORY_ICONS = [
+  AutoStories,
+  Psychology,
+  Science,
+  Museum,
+  ChildCare,
 ];
 
-const FEATURED_BOOKS = [
-  {
-    title: "The Psychology of Money",
-    author: "Morgan Housel",
-    price: "$18.00",
-  },
-  {
-    title: "Atomic Habits",
-    author: "James Clear",
-    price: "$15.00",
-  },
-  {
-    title: "Deep Work",
-    author: "Cal Newport",
-    price: "$20.00",
-  },
-  {
-    title: "Sapiens",
-    author: "Yuval Noah Harari",
-    price: "$22.00",
-  },
-];
-
-const NEW_ARRIVALS = [
-  {
-    title: "The Midnight Library",
-    author: "Matt Haig",
-    price: "$16.50",
-    tag: "New",
-  },
-  {
-    title: "Educated",
-    author: "Tara Westover",
-    price: "$17.00",
-    tag: "New",
-  },
-  {
-    title: "Thinking, Fast and Slow",
-    author: "Daniel Kahneman",
-    price: "$19.00",
-    tag: "New",
-  },
-  {
-    title: "The Silent Patient",
-    author: "Alex Michaelides",
-    price: "$14.00",
-    tag: "New",
-  },
-];
-
-const SPINE_TONES = [
-  "#2E7D32",
-  "#1B5E20",
-  "#43A047",
-  "#2E7D32",
-];
-
-// =========================
+// =====================================================
 // COMPONENT
-// =========================
+// =====================================================
 
 export default function HomePage() {
   const theme = useTheme();
-
   const navigate = useNavigate();
 
   const isMobile = useMediaQuery(
     theme.breakpoints.down("md")
   );
 
-  const [scrolled, setScrolled] = useState(false);
-  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [scrolled, setScrolled] =
+    useState(false);
+
+  const [drawerOpen, setDrawerOpen] =
+    useState(false);
+
+  // =====================================================
+  // FONTS
+  // =====================================================
 
   useBooklyFonts();
 
-  // =========================
+  // =====================================================
+  // BOOKS API
+  // =====================================================
+
+  const {
+    books,
+    isLoading: booksLoading,
+    isError: booksError,
+    refetchBooks,
+  } = useBooks();
+
+  // =====================================================
+  // FAVORITES API
+  // =====================================================
+
+  const {
+    favorites,
+    toggleFavorite,
+    isToggling,
+  } = useFavorites();
+
+  // =====================================================
   // SCROLL
-  // =========================
+  // =====================================================
 
   useEffect(() => {
     const onScroll = () => {
       setScrolled(window.scrollY > 24);
     };
 
-    window.addEventListener("scroll", onScroll, {
-      passive: true,
-    });
+    window.addEventListener(
+      "scroll",
+      onScroll,
+      {
+        passive: true,
+      }
+    );
 
     return () => {
-      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener(
+        "scroll",
+        onScroll
+      );
     };
   }, []);
 
-  // =========================
+  // =====================================================
   // LOGO
-  // =========================
+  // =====================================================
 
   const Logo = ({ dark = false }) => (
     <Box
@@ -459,7 +431,8 @@ export default function HomePage() {
         sx={{
           width: 38,
           height: 38,
-          borderRadius: "50% 50% 50% 4px",
+          borderRadius:
+            "50% 50% 50% 4px",
           background:
             "linear-gradient(135deg,#43A047,#1B5E20)",
           display: "flex",
@@ -471,17 +444,24 @@ export default function HomePage() {
           flexShrink: 0,
         }}
       >
-        <HistoryEdu sx={{ fontSize: 20 }} />
+        <HistoryEdu
+          sx={{
+            fontSize: 20,
+          }}
+        />
       </Box>
 
       <Typography
         dir="rtl"
         sx={{
-          fontFamily: "'Amiri', serif",
+          fontFamily:
+            "'Amiri', serif",
           fontWeight: 700,
           fontSize: 22,
           lineHeight: 1,
-          color: dark ? "#fff" : "#1B5E20",
+          color: dark
+            ? "#fff"
+            : "#1B5E20",
         }}
       >
         Hiber&Waraq
@@ -489,33 +469,242 @@ export default function HomePage() {
     </Box>
   );
 
-  // =========================
-  // NAVIGATION HANDLER
-  // =========================
+  // =====================================================
+  // HELPERS
+  // =====================================================
 
-  const handleNavClick = (path) => {
+  const getBookId = (book) => {
+    return (
+      book?.id ??
+      book?.book_id
+    );
+  };
+
+  const getBookTitle = (book) => {
+    return (
+      book?.title ??
+      book?.name ??
+      "Untitled Book"
+    );
+  };
+
+  const getBookAuthor = (book) => {
+    if (book?.author?.name) {
+      return book.author.name;
+    }
+
+    if (
+      Array.isArray(book?.authors)
+    ) {
+      return book.authors
+        .map(
+          (author) =>
+            author?.name
+        )
+        .filter(Boolean)
+        .join(", ");
+    }
+
+    if (book?.authors?.name) {
+      return book.authors.name;
+    }
+
+    return (
+      book?.author_name ??
+      "Unknown Author"
+    );
+  };
+
+  const getBookImage = (book) => {
+    return (
+      book?.image_url ??
+      book?.image ??
+      book?.cover_image ??
+      book?.cover ??
+      null
+    );
+  };
+
+  const getBookPrice = (book) => {
+    const price =
+      book?.sale_price ??
+      book?.price;
+
+    if (
+      price === undefined ||
+      price === null
+    ) {
+      return "—";
+    }
+
+    return `${price}`;
+  };
+
+  const getBookRating = (book) => {
+    return Number(
+      book?.rating ??
+        book?.average_rating ??
+        0
+    );
+  };
+
+  const getBookCategory = (book) => {
+    return (
+      book?.category?.name ??
+      book?.category_name ??
+      "Books"
+    );
+  };
+
+  const getCategoryId = (book) => {
+    return (
+      book?.category?.id ??
+      book?.category_id
+    );
+  };
+
+  // =====================================================
+  // FAVORITE CHECK
+  // =====================================================
+
+  const isFavorite = (bookId) => {
+    return favorites.some(
+      (item) => {
+        const favoriteBook =
+          item?.book ??
+          item;
+
+        const favoriteId =
+          favoriteBook?.id ??
+          favoriteBook?.book_id;
+
+        return (
+          Number(favoriteId) ===
+          Number(bookId)
+        );
+      }
+    );
+  };
+
+  // =====================================================
+  // CATEGORIES FROM BOOKS
+  // =====================================================
+
+  const categories = useMemo(() => {
+    const map = new Map();
+
+    books.forEach((book) => {
+      const categoryId =
+        getCategoryId(book);
+
+      const categoryName =
+        getBookCategory(book);
+
+      if (
+        categoryId &&
+        categoryName &&
+        !map.has(categoryId)
+      ) {
+        map.set(categoryId, {
+          id: categoryId,
+          name: categoryName,
+        });
+      }
+    });
+
+    return Array.from(
+      map.values()
+    ).slice(0, 8);
+  }, [books]);
+
+  // =====================================================
+  // FEATURED BOOKS
+  // =====================================================
+
+  const featuredBooks =
+    useMemo(() => {
+      return books.slice(0, 4);
+    }, [books]);
+
+  // =====================================================
+  // NAVIGATION
+  // =====================================================
+
+  const handleNavClick = (
+    path
+  ) => {
     setDrawerOpen(false);
     navigate(path);
   };
 
-  // =========================
+  // =====================================================
+  // FAVORITE CLICK
+  // =====================================================
+
+  const handleFavoriteClick =
+    async (
+      event,
+      bookId
+    ) => {
+      event.stopPropagation();
+
+      if (
+        !bookId ||
+        isToggling
+      ) {
+        return;
+      }
+
+      try {
+        await toggleFavorite(
+          bookId
+        );
+      } catch (error) {
+        console.error(
+          "Favorite error:",
+          error
+        );
+      }
+    };
+
+  // =====================================================
+  // BOOK CLICK
+  // =====================================================
+
+  const handleBookClick = (
+    bookId
+  ) => {
+    if (!bookId) {
+      return;
+    }
+
+    navigate(
+      `/books/${bookId}`
+    );
+  };
+
+  // =====================================================
   // RENDER
-  // =========================
+  // =====================================================
 
   return (
     <Box
       sx={{
         minHeight: "100vh",
         background: "#F7FBF4",
-        fontFamily: "'Poppins', sans-serif",
+        fontFamily:
+          "'Poppins', sans-serif",
+        overflowX: "hidden",
       }}
     >
+      {/* SIDE ORNAMENTS */}
+
       <SideOrnament side="left" />
       <SideOrnament side="right" />
 
-      {/* =========================
+      {/* =================================================
           TOP NAV
-      ========================== */}
+      ================================================= */}
 
       <Box
         component="header"
@@ -524,14 +713,15 @@ export default function HomePage() {
           top: 0,
           zIndex: 30,
           background: scrolled
-            ? "rgba(247,251,244,.92)"
-            : "transparent",
+            ? "rgba(247,251,244,.94)"
+            : "#F7FBF4",
           backdropFilter: scrolled
             ? "blur(10px)"
             : "none",
-          borderBottom: scrolled
-            ? "1px solid #E3EFE4"
-            : "1px solid transparent",
+          borderBottom:
+            scrolled
+              ? "1px solid #E3EFE4"
+              : "1px solid transparent",
           transition:
             "background .25s ease, border-color .25s ease",
         }}
@@ -542,7 +732,8 @@ export default function HomePage() {
             mx: "auto",
             display: "flex",
             alignItems: "center",
-            justifyContent: "space-between",
+            justifyContent:
+              "space-between",
             px: {
               xs: 2,
               md: 4,
@@ -552,9 +743,7 @@ export default function HomePage() {
         >
           <Logo />
 
-          {/* =========================
-              DESKTOP NAV
-          ========================== */}
+          {/* DESKTOP NAV */}
 
           {!isMobile && (
             <Box
@@ -562,60 +751,83 @@ export default function HomePage() {
               aria-label="Main"
               sx={{
                 display: "flex",
-                alignItems: "center",
+                alignItems:
+                  "center",
                 gap: 4,
               }}
             >
-              {NAV_LINKS.map((link, i) => (
-                <Typography
-                  key={link.label}
-                  component={Link}
-                  to={link.path}
-                  sx={{
-                    fontFamily:
-                      "'Poppins', sans-serif",
-                    fontSize: 14.5,
-                    fontWeight:
-                      i === 0 ? 600 : 500,
-                    color:
-                      i === 0
-                        ? "#1B5E20"
-                        : "#5C6B5D",
-                    textDecoration: "none",
-                    cursor: "pointer",
-                    transition:
-                      "color .2s ease",
-                    "&:hover": {
-                      color: "#1B5E20",
-                    },
-                  }}
-                >
-                  {link.label}
-                </Typography>
-              ))}
+              {NAV_LINKS.map(
+                (link, i) => (
+                  <Typography
+                    key={
+                      link.label
+                    }
+                    component={
+                      Link
+                    }
+                    to={
+                      link.path
+                    }
+                    sx={{
+                      fontFamily:
+                        "'Poppins', sans-serif",
+                      fontSize: 14.5,
+                      fontWeight:
+                        i === 0
+                          ? 600
+                          : 500,
+                      color:
+                        i === 0
+                          ? "#1B5E20"
+                          : "#5C6B5D",
+                      textDecoration:
+                        "none",
+                      cursor:
+                        "pointer",
+                      transition:
+                        "color .2s ease",
+
+                      "&:hover": {
+                        color:
+                          "#1B5E20",
+                      },
+                    }}
+                  >
+                    {
+                      link.label
+                    }
+                  </Typography>
+                )
+              )}
             </Box>
           )}
 
-          {/* =========================
-              DESKTOP BUTTON
-          ========================== */}
+          {/* DESKTOP BUTTON */}
 
           {!isMobile ? (
             <Button
               variant="contained"
-              onClick={() => navigate("/books")}
+              onClick={() =>
+                navigate(
+                  "/books"
+                )
+              }
               sx={{
-                background: "#1B5E20",
+                background:
+                  "#1B5E20",
                 borderRadius: 2.5,
-                textTransform: "none",
+                textTransform:
+                  "none",
                 fontFamily:
                   "'Poppins', sans-serif",
                 fontWeight: 600,
                 px: 2.75,
                 boxShadow:
                   "0 8px 20px rgba(27,94,32,.24)",
+
                 "&:hover": {
-                  background: "#164D1A",
+                  background:
+                    "#164D1A",
                 },
               }}
             >
@@ -623,9 +835,14 @@ export default function HomePage() {
             </Button>
           ) : (
             <IconButton
-              onClick={() => setDrawerOpen(true)}
+              onClick={() =>
+                setDrawerOpen(
+                  true
+                )
+              }
               sx={{
-                color: "#1B5E20",
+                color:
+                  "#1B5E20",
               }}
               aria-label="Open menu"
             >
@@ -635,38 +852,49 @@ export default function HomePage() {
         </Box>
       </Box>
 
-      {/* =========================
-          MOBILE NAV DRAWER
-      ========================== */}
+      {/* =================================================
+          MOBILE DRAWER
+      ================================================= */}
 
       <Drawer
         anchor="top"
         open={drawerOpen}
-        onClose={() => setDrawerOpen(false)}
+        onClose={() =>
+          setDrawerOpen(
+            false
+          )
+        }
       >
         <Box
           sx={{
             p: 3,
-            background: "#123018",
+            background:
+              "#123018",
             color: "#fff",
           }}
         >
           <Box
             sx={{
               display: "flex",
-              justifyContent: "space-between",
-              alignItems: "center",
+              justifyContent:
+                "space-between",
+              alignItems:
+                "center",
               mb: 3,
             }}
           >
             <Logo dark />
 
             <IconButton
-              onClick={() => setDrawerOpen(false)}
+              onClick={() =>
+                setDrawerOpen(
+                  false
+                )
+              }
               sx={{
-                color: "#fff",
+                color:
+                  "#fff",
               }}
-              aria-label="Close menu"
             >
               <Close />
             </IconButton>
@@ -674,53 +902,75 @@ export default function HomePage() {
 
           <Box
             component="nav"
-            aria-label="Main"
             sx={{
               display: "flex",
-              flexDirection: "column",
+              flexDirection:
+                "column",
               gap: 2.5,
             }}
           >
-            {NAV_LINKS.map((link) => (
-              <Typography
-                key={link.label}
-                component={Link}
-                to={link.path}
-                onClick={() =>
-                  setDrawerOpen(false)
-                }
-                sx={{
-                  fontFamily:
-                    "'Poppins', sans-serif",
-                  fontSize: 17,
-                  fontWeight: 500,
-                  color: "#fff",
-                  textDecoration: "none",
-                  cursor: "pointer",
-                  "&:hover": {
-                    color: "#A5D6A7",
-                  },
-                }}
-              >
-                {link.label}
-              </Typography>
-            ))}
+            {NAV_LINKS.map(
+              (link) => (
+                <Typography
+                  key={
+                    link.label
+                  }
+                  component={
+                    Link
+                  }
+                  to={
+                    link.path
+                  }
+                  onClick={() =>
+                    setDrawerOpen(
+                      false
+                    )
+                  }
+                  sx={{
+                    fontFamily:
+                      "'Poppins', sans-serif",
+                    fontSize: 17,
+                    fontWeight: 500,
+                    color:
+                      "#fff",
+                    textDecoration:
+                      "none",
+
+                    "&:hover": {
+                      color:
+                        "#A5D6A7",
+                    },
+                  }}
+                >
+                  {
+                    link.label
+                  }
+                </Typography>
+              )
+            )}
 
             <Button
               variant="contained"
               onClick={() =>
-                handleNavClick("/books")
+                handleNavClick(
+                  "/books"
+                )
               }
               sx={{
-                background: "#43A047",
+                background:
+                  "#43A047",
                 borderRadius: 2.5,
-                textTransform: "none",
+                textTransform:
+                  "none",
                 fontWeight: 600,
                 mt: 1,
-                alignSelf: "flex-start",
+                alignSelf:
+                  "flex-start",
                 px: 3,
+
                 "&:hover": {
-                  background: "#388E3C",
+                  background:
+                    "#388E3C",
                 },
               }}
             >
@@ -730,14 +980,15 @@ export default function HomePage() {
         </Box>
       </Drawer>
 
-      {/* =========================
+      {/* =================================================
           HERO
-      ========================== */}
+      ================================================= */}
 
       <Box
         component="section"
         sx={{
-          position: "relative",
+          position:
+            "relative",
           maxWidth: 1180,
           mx: "auto",
           px: {
@@ -761,15 +1012,18 @@ export default function HomePage() {
             xs: 4,
             md: 2,
           },
-          alignItems: "center",
+          alignItems:
+            "center",
         }}
       >
         <Box>
           <Chip
             label="A quieter corner of the internet for readers"
             sx={{
-              background: "#E8F5E9",
-              color: "#1B5E20",
+              background:
+                "#E8F5E9",
+              color:
+                "#1B5E20",
               fontFamily:
                 "'Poppins', sans-serif",
               fontWeight: 500,
@@ -790,8 +1044,10 @@ export default function HomePage() {
                 sm: 46,
                 md: 54,
               },
-              lineHeight: 1.08,
-              color: "#152E17",
+              lineHeight:
+                1.08,
+              color:
+                "#152E17",
               maxWidth: 560,
               m: 0,
             }}
@@ -804,24 +1060,28 @@ export default function HomePage() {
               fontFamily:
                 "'Poppins', sans-serif",
               fontSize: 16,
-              color: "#5C6B5D",
+              color:
+                "#5C6B5D",
               mt: 2.5,
               maxWidth: 460,
-              lineHeight: 1.7,
+              lineHeight:
+                1.7,
             }}
           >
-            Hiber&Waraq is a small independent
-            bookshop, online. We hand-pick every
-            title on the shelf and ship it to your
-            door in a few days.
+            Discover carefully selected
+            books, explore new ideas,
+            and find your next favorite
+            story.
           </Typography>
 
           <Box
             sx={{
-              display: "flex",
+              display:
+                "flex",
               gap: 1.5,
               mt: 4,
-              flexWrap: "wrap",
+              flexWrap:
+                "wrap",
             }}
           >
             <Button
@@ -834,11 +1094,17 @@ export default function HomePage() {
                   }}
                 />
               }
-              onClick={() => navigate("/books")}
+              onClick={() =>
+                navigate(
+                  "/books"
+                )
+              }
               sx={{
-                background: "#1B5E20",
+                background:
+                  "#1B5E20",
                 borderRadius: 2.5,
-                textTransform: "none",
+                textTransform:
+                  "none",
                 fontFamily:
                   "'Poppins', sans-serif",
                 fontWeight: 600,
@@ -846,8 +1112,10 @@ export default function HomePage() {
                 py: 1.25,
                 boxShadow:
                   "0 10px 24px rgba(27,94,32,.26)",
+
                 "&:hover": {
-                  background: "#164D1A",
+                  background:
+                    "#164D1A",
                 },
               }}
             >
@@ -856,26 +1124,37 @@ export default function HomePage() {
 
             <Button
               variant="outlined"
-              onClick={() => {
+              onClick={() =>
                 document
-                  .getElementById("about")
-                  ?.scrollIntoView({
-                    behavior: "smooth",
-                  });
-              }}
+                  .getElementById(
+                    "about"
+                  )
+                  ?.scrollIntoView(
+                    {
+                      behavior:
+                        "smooth",
+                    }
+                  )
+              }
               sx={{
-                borderColor: "#C7DBC8",
-                color: "#1B5E20",
+                borderColor:
+                  "#C7DBC8",
+                color:
+                  "#1B5E20",
                 borderRadius: 2.5,
-                textTransform: "none",
+                textTransform:
+                  "none",
                 fontFamily:
                   "'Poppins', sans-serif",
                 fontWeight: 600,
                 px: 3.25,
                 py: 1.25,
+
                 "&:hover": {
-                  borderColor: "#1B5E20",
-                  background: "#F1F8F1",
+                  borderColor:
+                    "#1B5E20",
+                  background:
+                    "#F1F8F1",
                 },
               }}
             >
@@ -885,7 +1164,8 @@ export default function HomePage() {
 
           <Box
             sx={{
-              display: "flex",
+              display:
+                "flex",
               gap: {
                 xs: 3,
                 sm: 5,
@@ -894,56 +1174,81 @@ export default function HomePage() {
                 xs: 5,
                 md: 6,
               },
-              flexWrap: "wrap",
+              flexWrap:
+                "wrap",
             }}
           >
             {[
-              ["840+", "titles in stock"],
-              ["12k", "readers served"],
-              ["4.9", "average rating"],
-            ].map(([n, l]) => (
-              <Box key={l}>
-                <Typography
-                  sx={{
-                    fontFamily:
-                      "'Fraunces', serif",
-                    fontWeight: 600,
-                    fontSize: 26,
-                    color: "#1B5E20",
-                  }}
+              [
+                `${books.length}+`,
+                "books available",
+              ],
+              [
+                "24/7",
+                "online library",
+              ],
+              [
+                "4.9",
+                "reader rating",
+              ],
+            ].map(
+              ([number, label]) => (
+                <Box
+                  key={label}
                 >
-                  {n}
-                </Typography>
+                  <Typography
+                    sx={{
+                      fontFamily:
+                        "'Fraunces', serif",
+                      fontWeight: 600,
+                      fontSize: 26,
+                      color:
+                        "#1B5E20",
+                    }}
+                  >
+                    {
+                      number
+                    }
+                  </Typography>
 
-                <Typography
-                  sx={{
-                    fontFamily:
-                      "'Poppins', sans-serif",
-                    fontSize: 12.5,
-                    color: "#8A968B",
-                  }}
-                >
-                  {l}
-                </Typography>
-              </Box>
-            ))}
+                  <Typography
+                    sx={{
+                      fontFamily:
+                        "'Poppins', sans-serif",
+                      fontSize: 12.5,
+                      color:
+                        "#8A968B",
+                    }}
+                  >
+                    {
+                      label
+                    }
+                  </Typography>
+                </Box>
+              )
+            )}
           </Box>
         </Box>
 
         <Box
           sx={{
-            position: "relative",
+            position:
+              "relative",
             width: "100%",
-            aspectRatio: "1 / 1",
+            aspectRatio:
+              "1 / 1",
             maxWidth: 380,
             mx: "auto",
-            borderRadius: "32px",
+            borderRadius:
+              "32px",
             background:
               "linear-gradient(160deg,#FFFFFF,#EBF6EC)",
-            border: "1px solid #D9EEDB",
+            border:
+              "1px solid #D9EEDB",
             boxShadow:
               "0 24px 60px rgba(27,94,32,.16)",
-            overflow: "hidden",
+            overflow:
+              "hidden",
             p: 3,
           }}
         >
@@ -951,9 +1256,9 @@ export default function HomePage() {
         </Box>
       </Box>
 
-      {/* =========================
+      {/* =================================================
           CATEGORIES
-      ========================== */}
+      ================================================= */}
 
       <Box
         component="section"
@@ -973,138 +1278,262 @@ export default function HomePage() {
       >
         <Box
           sx={{
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "flex-end",
             mb: 2.5,
           }}
         >
-          <Box>
-            <Typography
-              component="h2"
-              sx={{
-                fontFamily:
-                  "'Fraunces', serif",
-                fontWeight: 600,
-                fontSize: {
-                  xs: 22,
-                  sm: 26,
-                },
-                color: "#152E17",
-                m: 0,
-              }}
-            >
-              Shop by category
-            </Typography>
+          <Typography
+            component="h2"
+            sx={{
+              fontFamily:
+                "'Fraunces', serif",
+              fontWeight: 600,
+              fontSize: {
+                xs: 22,
+                sm: 28,
+              },
+              color:
+                "#152E17",
+            }}
+          >
+            Shop by category
+          </Typography>
 
-            <Typography
-              sx={{
-                fontFamily:
-                  "'Poppins', sans-serif",
-                color: "#8A968B",
-                fontSize: 14,
-                mt: 0.5,
-              }}
-            >
-              Five sections, all worth getting
-              lost in.
-            </Typography>
-          </Box>
+          <Typography
+            sx={{
+              fontFamily:
+                "'Poppins', sans-serif",
+              color:
+                "#8A968B",
+              fontSize: 14,
+              mt: 0.5,
+            }}
+          >
+            Explore books by
+            category.
+          </Typography>
         </Box>
 
-        <Box
-          sx={{
-            display: "flex",
-            gap: 2,
-            overflowX: "auto",
-            pb: 1,
-            "&::-webkit-scrollbar": {
-              display: "none",
-            },
-          }}
-        >
-          {CATEGORIES.map((cat) => (
-            <Box
-              key={cat.label}
-              role="button"
-              tabIndex={0}
-              onClick={() =>
-                navigate("/categories")
+        {categories.length >
+        0 ? (
+          <Box
+            sx={{
+              display:
+                "flex",
+              gap: 2,
+              overflowX:
+                "auto",
+              pb: 1,
+
+              "&::-webkit-scrollbar":
+                {
+                  display:
+                    "none",
+                },
+            }}
+          >
+            {categories.map(
+              (
+                category,
+                index
+              ) => {
+                const Icon =
+                  CATEGORY_ICONS[
+                    index %
+                      CATEGORY_ICONS.length
+                  ];
+
+                return (
+                  <Box
+                    key={
+                      category.id
+                    }
+                    onClick={() =>
+                      navigate(
+                        `/books?category_id=${category.id}`
+                      )
+                    }
+                    sx={{
+                      flex:
+                        "0 0 220px",
+                      borderRadius: 4,
+                      background:
+                        "#fff",
+                      border:
+                        "1px solid #EAF3EA",
+                      p: 2.5,
+                      cursor:
+                        "pointer",
+                      position:
+                        "relative",
+                      overflow:
+                        "hidden",
+                      transition:
+                        "all .25s ease",
+
+                      "&:hover": {
+                        transform:
+                          "translateY(-5px)",
+                        boxShadow:
+                          "0 15px 30px rgba(27,94,32,.12)",
+                      },
+
+                      "&::before":
+                        {
+                          content:
+                            '""',
+                          position:
+                            "absolute",
+                          top: 0,
+                          left: 0,
+                          width: 5,
+                          height:
+                            "100%",
+                          background:
+                            "linear-gradient(180deg,#43A047,#1B5E20)",
+                        },
+                    }}
+                  >
+                    <Box
+                      sx={{
+                        width: 48,
+                        height: 48,
+                        borderRadius: 3,
+                        background:
+                          "#E8F5E9",
+                        display:
+                          "flex",
+                        alignItems:
+                          "center",
+                        justifyContent:
+                          "center",
+                        mb: 2,
+                      }}
+                    >
+                      <Icon
+                        sx={{
+                          color:
+                            "#2E7D32",
+                        }}
+                      />
+                    </Box>
+
+                    <Typography
+                      sx={{
+                        fontFamily:
+                          "'Poppins', sans-serif",
+                        fontWeight: 700,
+                        fontSize: 15,
+                        color:
+                          "#1B2E1C",
+                      }}
+                    >
+                      {
+                        category.name
+                      }
+                    </Typography>
+
+                    <Typography
+                      sx={{
+                        fontFamily:
+                          "'Poppins', sans-serif",
+                        fontSize: 12,
+                        color:
+                          "#9AA69B",
+                        mt: 0.5,
+                      }}
+                    >
+                      Explore this category
+                    </Typography>
+                  </Box>
+                );
               }
-              sx={{
-                flex: "0 0 210px",
-                borderRadius: 3,
-                background: "#fff",
-                border:
-                  "1px solid #EAF3EA",
-                p: 2.5,
-                cursor: "pointer",
-                position: "relative",
-                overflow: "hidden",
-                transition:
-                  "transform .2s ease, box-shadow .2s ease",
-                "&:hover": {
-                  transform:
-                    "translateY(-4px)",
-                  boxShadow:
-                    "0 14px 28px rgba(27,94,32,.12)",
-                },
-                "&:focus-visible": {
-                  outline:
-                    "2px solid #1B5E20",
-                  outlineOffset: 2,
-                },
-                "&::before": {
-                  content: '""',
-                  position: "absolute",
-                  top: 0,
-                  left: 0,
-                  width: 5,
-                  height: "100%",
-                  background: cat.tone,
-                },
-              }}
-            >
-              <Box
-                sx={{
-                  color: cat.tone,
-                  mb: 1.5,
-                }}
-              >
-                {cat.icon}
-              </Box>
+            )}
+          </Box>
+        ) : (
+          <Box
+            sx={{
+              display:
+                "flex",
+              gap: 2,
+              overflowX:
+                "auto",
+            }}
+          >
+            {[
+              "Fiction",
+              "Self Development",
+              "Science",
+              "History",
+              "Children",
+            ].map(
+              (
+                name,
+                index
+              ) => {
+                const Icon =
+                  CATEGORY_ICONS[
+                    index
+                  ];
 
-              <Typography
-                sx={{
-                  fontFamily:
-                    "'Poppins', sans-serif",
-                  fontWeight: 600,
-                  fontSize: 15,
-                  color: "#1B2E1C",
-                }}
-              >
-                {cat.label}
-              </Typography>
+                return (
+                  <Box
+                    key={name}
+                    sx={{
+                      flex:
+                        "0 0 220px",
+                      borderRadius: 4,
+                      background:
+                        "#fff",
+                      border:
+                        "1px solid #EAF3EA",
+                      p: 2.5,
+                    }}
+                  >
+                    <Box
+                      sx={{
+                        width: 48,
+                        height: 48,
+                        borderRadius: 3,
+                        background:
+                          "#E8F5E9",
+                        display:
+                          "flex",
+                        alignItems:
+                          "center",
+                        justifyContent:
+                          "center",
+                        mb: 2,
+                      }}
+                    >
+                      <Icon
+                        sx={{
+                          color:
+                            "#2E7D32",
+                        }}
+                      />
+                    </Box>
 
-              <Typography
-                sx={{
-                  fontFamily:
-                    "'Poppins', sans-serif",
-                  fontSize: 12.5,
-                  color: "#9AA69B",
-                  mt: 0.5,
-                }}
-              >
-                {cat.count}
-              </Typography>
-            </Box>
-          ))}
-        </Box>
+                    <Typography
+                      sx={{
+                        fontWeight: 700,
+                        fontSize: 15,
+                        color:
+                          "#1B2E1C",
+                      }}
+                    >
+                      {name}
+                    </Typography>
+                  </Box>
+                );
+              }
+            )}
+          </Box>
+        )}
       </Box>
 
-      {/* =========================
+      {/* =================================================
           FEATURED BOOKS
-      ========================== */}
+      ================================================= */}
 
       <Box
         component="section"
@@ -1122,436 +1551,666 @@ export default function HomePage() {
           },
         }}
       >
+        {/* SECTION HEADER */}
+
         <Box
           sx={{
-            display: "flex",
+            display:
+              "flex",
             justifyContent:
               "space-between",
-            alignItems: "flex-end",
-            mb: 2.5,
+            alignItems:
+              "flex-end",
+            mb: 3,
           }}
         >
-          <Typography
-            component="h2"
-            sx={{
-              fontFamily:
-                "'Fraunces', serif",
-              fontWeight: 600,
-              fontSize: {
-                xs: 22,
-                sm: 26,
-              },
-              color: "#152E17",
-              m: 0,
-            }}
-          >
-            Featured on the shelf
-          </Typography>
+          <Box>
+            <Typography
+              component="h2"
+              sx={{
+                fontFamily:
+                  "'Fraunces', serif",
+                fontWeight: 600,
+                fontSize: {
+                  xs: 22,
+                  sm: 28,
+                },
+                color:
+                  "#152E17",
+              }}
+            >
+              Featured on the shelf
+            </Typography>
+
+            <Typography
+              sx={{
+                fontFamily:
+                  "'Poppins', sans-serif",
+                color:
+                  "#8A968B",
+                fontSize: 13.5,
+                mt: 0.5,
+              }}
+            >
+              Discover books
+              worth getting
+              lost in.
+            </Typography>
+          </Box>
 
           <Button
+            onClick={() =>
+              navigate(
+                "/books"
+              )
+            }
             endIcon={
               <ArrowForwardIos
                 sx={{
                   fontSize:
-                    "12px !important",
+                    "11px !important",
                 }}
               />
             }
-            onClick={() =>
-              navigate("/books")
-            }
             sx={{
-              color: "#2E7D32",
-              textTransform: "none",
+              color:
+                "#2E7D32",
+              textTransform:
+                "none",
+              fontWeight: 600,
               fontFamily:
                 "'Poppins', sans-serif",
-              fontWeight: 600,
             }}
           >
             View All
           </Button>
         </Box>
 
-        <Box
-          sx={{
-            display: "flex",
-            gap: 2.5,
-            overflowX: "auto",
-            pb: 3,
-            pt: 1,
-            px: 0.5,
-            position: "relative",
-            "&::-webkit-scrollbar": {
-              height: 6,
-            },
-            "&::-webkit-scrollbar-thumb": {
-              background: "#D5E8D6",
-              borderRadius: 3,
-            },
-            "&::after": {
-              content: '""',
-              position: "absolute",
-              left: 0,
-              right: 0,
-              bottom: 8,
-              height: 10,
-              background:
-                "linear-gradient(180deg,#1B5E20,#134317)",
-              borderRadius: 2,
-              boxShadow:
-                "0 6px 14px rgba(27,94,32,.25)",
-              zIndex: 0,
-            },
-          }}
-        >
-          {FEATURED_BOOKS.map((book, i) => (
-            <Box
-              key={book.title}
-              onClick={() =>
-                navigate("/books")
-              }
-              sx={{
-                flex: "0 0 auto",
-                display: "flex",
-                alignItems: "flex-end",
-                cursor: "pointer",
-                position: "relative",
-                zIndex: 1,
-                transition:
-                  "transform .2s ease",
-                "&:hover": {
-                  transform:
-                    "translateY(-10px)",
+        {/* LOADING */}
+
+        {booksLoading && (
+          <Box
+            sx={{
+              display:
+                "grid",
+              gridTemplateColumns:
+                {
+                  xs: "1fr",
+                  sm: "repeat(2, 1fr)",
+                  md: "repeat(4, 1fr)",
                 },
-              }}
-            >
-              <Box
-                sx={{
-                  width: 54,
-                  height: 190,
-                  borderRadius:
-                    "3px 8px 8px 3px",
-                  background: `linear-gradient(180deg, ${
-                    SPINE_TONES[
-                      i %
-                        SPINE_TONES.length
-                    ]
-                  }, #1B5E20)`,
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent:
-                    "center",
-                  boxShadow:
-                    "3px 4px 12px rgba(27,94,32,.18)",
-                  flexShrink: 0,
-                  position: "relative",
-                  "&::before": {
-                    content: '""',
-                    position: "absolute",
-                    top: 10,
-                    bottom: 10,
-                    left: 6,
-                    width: 2,
-                    borderRadius: 2,
-                    background:
-                      "rgba(255,255,255,.25)",
-                  },
-                  "&::after": {
-                    content: '""',
-                    position: "absolute",
-                    top: 10,
-                    bottom: 10,
-                    right: 6,
-                    width: 2,
-                    borderRadius: 2,
-                    background:
-                      "rgba(255,255,255,.25)",
-                  },
-                }}
-              >
-                <Typography
-                  sx={{
-                    color: "#fff",
-                    fontFamily:
-                      "'Fraunces', serif",
-                    fontWeight: 600,
-                    fontSize: 13,
-                    writingMode:
-                      "vertical-rl",
-                    transform:
-                      "rotate(180deg)",
-                    whiteSpace: "nowrap",
-                    maxHeight: 170,
-                    overflow: "hidden",
-                    textOverflow:
-                      "ellipsis",
-                  }}
-                >
-                  {book.title}
-                </Typography>
-              </Box>
-
-              <Card
-                sx={{
-                  width: 180,
-                  ml: "-4px",
-                  borderRadius:
-                    "0 12px 12px 0",
-                  boxShadow:
-                    "0 10px 30px rgba(0,0,0,.06)",
-                  border:
-                    "1px solid #EAF3EA",
-                }}
-              >
-                <CardContent
-                  sx={{
-                    p: 2,
-                  }}
-                >
-                  <Typography
-                    sx={{
-                      fontWeight: 700,
-                      fontFamily:
-                        "'Poppins', sans-serif",
-                      fontSize: 14.5,
-                      display:
-                        "-webkit-box",
-                      WebkitLineClamp: 2,
-                      WebkitBoxOrient:
-                        "vertical",
-                      overflow: "hidden",
-                    }}
-                  >
-                    {book.title}
-                  </Typography>
-
-                  <Typography
-                    sx={{
-                      color: "#888",
-                      fontSize: 12.5,
-                      fontFamily:
-                        "'Poppins', sans-serif",
-                      mb: 1.5,
-                    }}
-                  >
-                    {book.author}
-                  </Typography>
-
-                  <Box
-                    sx={{
-                      display: "flex",
-                      justifyContent:
-                        "space-between",
-                      alignItems:
-                        "center",
-                    }}
-                  >
-                    <Typography
-                      sx={{
-                        fontWeight: 700,
-                        color: "#2E7D32",
-                        fontFamily:
-                          "'Poppins', sans-serif",
-                      }}
-                    >
-                      {book.price}
-                    </Typography>
-
-                    <Button
-                      size="small"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        navigate("/books");
-                      }}
-                      sx={{
-                        color: "#2E7D32",
-                        textTransform:
-                          "none",
-                        fontFamily:
-                          "'Poppins', sans-serif",
-                        minWidth: 0,
-                        px: 1,
-                      }}
-                    >
-                      View
-                    </Button>
-                  </Box>
-                </CardContent>
-              </Card>
-            </Box>
-          ))}
-        </Box>
-      </Box>
-
-      {/* =========================
-          NEW ARRIVALS
-      ========================== */}
-
-      <Box
-        component="section"
-        sx={{
-          maxWidth: 1180,
-          mx: "auto",
-          px: {
-            xs: 2,
-            md: 4,
-          },
-          pb: {
-            xs: 6,
-            md: 8,
-          },
-        }}
-      >
-        <Typography
-          component="h2"
-          sx={{
-            fontFamily:
-              "'Fraunces', serif",
-            fontWeight: 600,
-            fontSize: {
-              xs: 22,
-              sm: 26,
-            },
-            color: "#152E17",
-            m: 0,
-          }}
-        >
-          New arrivals
-        </Typography>
-
-        <Card
-          sx={{
-            borderRadius: 4,
-            border:
-              "1px solid #EAF3EA",
-            boxShadow:
-              "0 10px 30px rgba(0,0,0,.04)",
-            mt: 2.5,
-          }}
-        >
-          {NEW_ARRIVALS.map(
-            (book, i) => (
-              <Box
-                key={book.title}
-                onClick={() =>
-                  navigate("/books")
-                }
-                sx={{
-                  display: "flex",
-                  alignItems:
-                    "center",
-                  gap: 2,
-                  px: {
-                    xs: 2,
-                    sm: 3,
-                  },
-                  py: 2,
-                  cursor: "pointer",
-                  borderBottom:
-                    i <
-                    NEW_ARRIVALS.length -
-                      1
-                      ? "1px dashed #E3EFE4"
-                      : "none",
-                  "&:hover": {
-                    background:
-                      "#F7FBF4",
-                  },
-                }}
-              >
-                <Typography
-                  sx={{
-                    fontFamily:
-                      "'Fraunces', serif",
-                    fontWeight: 600,
-                    fontSize: 15,
-                    color: "#C7D8C8",
-                    width: 28,
-                    flexShrink: 0,
-                  }}
-                >
-                  {String(i + 1).padStart(
-                    2,
-                    "0"
-                  )}
-                </Typography>
-
+              gap: 2.5,
+            }}
+          >
+            {[1, 2, 3, 4].map(
+              (item) => (
                 <Box
+                  key={
+                    item
+                  }
                   sx={{
-                    flex: 1,
-                    minWidth: 0,
-                  }}
-                >
-                  <Typography
-                    sx={{
-                      fontFamily:
-                        "'Poppins', sans-serif",
-                      fontWeight: 600,
-                      fontSize: 15,
-                      color: "#1B2E1C",
-                    }}
-                    noWrap
-                  >
-                    {book.title}
-                  </Typography>
-
-                  <Typography
-                    sx={{
-                      fontFamily:
-                        "'Poppins', sans-serif",
-                      fontSize: 12.5,
-                      color: "#9AA69B",
-                    }}
-                    noWrap
-                  >
-                    {book.author}
-                  </Typography>
-                </Box>
-
-                <Chip
-                  label={book.tag}
-                  size="small"
-                  sx={{
+                    height: 390,
+                    borderRadius: 4,
                     background:
-                      "#FFF8E1",
-                    color: "#B78A00",
-                    fontFamily:
-                      "'Poppins', sans-serif",
-                    fontWeight: 600,
-                    fontSize: 11,
-                    display: {
-                      xs: "none",
-                      sm: "flex",
-                    },
+                      "#EAF3EA",
+                    animation:
+                      "pulse 1.5s infinite",
+
+                    "@keyframes pulse":
+                      {
+                        "0%": {
+                          opacity:
+                            0.5,
+                        },
+                        "50%": {
+                          opacity:
+                            1,
+                        },
+                        "100%": {
+                          opacity:
+                            0.5,
+                        },
+                      },
                   }}
                 />
+              )
+            )}
+          </Box>
+        )}
 
-                <Typography
-                  sx={{
-                    fontFamily:
-                      "'Poppins', sans-serif",
-                    fontWeight: 700,
-                    color: "#2E7D32",
-                    flexShrink: 0,
-                  }}
-                >
-                  {book.price}
-                </Typography>
-              </Box>
-            )
+        {/* ERROR */}
+
+        {booksError && (
+          <Box
+            sx={{
+              p: 5,
+              textAlign:
+                "center",
+              background:
+                "#fff",
+              borderRadius: 4,
+              border:
+                "1px solid #EAF3EA",
+            }}
+          >
+            <MenuBook
+              sx={{
+                fontSize: 55,
+                color:
+                  "#A5C8A7",
+              }}
+            />
+
+            <Typography
+              sx={{
+                mt: 1,
+                fontFamily:
+                  "'Fraunces', serif",
+                fontSize: 22,
+                color:
+                  "#1B2E1C",
+              }}
+            >
+              Unable to load books
+            </Typography>
+
+            <Typography
+              sx={{
+                mt: 1,
+                color:
+                  "#8A968B",
+                fontSize: 13,
+              }}
+            >
+              Something went wrong
+              while loading the
+              library.
+            </Typography>
+
+            <Button
+              onClick={() =>
+                refetchBooks()
+              }
+              sx={{
+                mt: 2,
+                color:
+                  "#2E7D32",
+                textTransform:
+                  "none",
+                fontWeight: 600,
+              }}
+            >
+              Try Again
+            </Button>
+          </Box>
+        )}
+
+        {/* BOOKS */}
+
+        {!booksLoading &&
+          !booksError &&
+          featuredBooks.length >
+            0 && (
+            <Box
+              sx={{
+                display:
+                  "grid",
+                gridTemplateColumns:
+                  {
+                    xs: "1fr",
+                    sm: "repeat(2, 1fr)",
+                    md: "repeat(4, 1fr)",
+                  },
+                gap: 2.5,
+              }}
+            >
+              {featuredBooks.map(
+                (book) => {
+                  const id =
+                    getBookId(
+                      book
+                    );
+
+                  const title =
+                    getBookTitle(
+                      book
+                    );
+
+                  const author =
+                    getBookAuthor(
+                      book
+                    );
+
+                  const image =
+                    getBookImage(
+                      book
+                    );
+
+                  const price =
+                    getBookPrice(
+                      book
+                    );
+
+                  const rating =
+                    getBookRating(
+                      book
+                    );
+
+                  const category =
+                    getBookCategory(
+                      book
+                    );
+
+                  const favorite =
+                    isFavorite(
+                      id
+                    );
+
+                  return (
+                    <Card
+                      key={id}
+                      onClick={() =>
+                        handleBookClick(
+                          id
+                        )
+                      }
+                      sx={{
+                        position:
+                          "relative",
+                        borderRadius: 4,
+                        overflow:
+                          "hidden",
+                        border:
+                          "1px solid #E5EEE5",
+                        boxShadow:
+                          "0 10px 30px rgba(27,94,32,.07)",
+                        cursor:
+                          "pointer",
+                        transition:
+                          "all .25s ease",
+
+                        "&:hover":
+                          {
+                            transform:
+                              "translateY(-7px)",
+                            boxShadow:
+                              "0 20px 40px rgba(27,94,32,.14)",
+                          },
+                      }}
+                    >
+                      {/* IMAGE */}
+
+                      <Box
+                        sx={{
+                          height: 245,
+                          position:
+                            "relative",
+                          background:
+                            "linear-gradient(145deg,#EAF3EA,#F7FBF4)",
+                          display:
+                            "flex",
+                          alignItems:
+                            "center",
+                          justifyContent:
+                            "center",
+                          overflow:
+                            "hidden",
+                        }}
+                      >
+                        {image ? (
+                          <Box
+                            component="img"
+                            src={
+                              image
+                            }
+                            alt={
+                              title
+                            }
+                            sx={{
+                              width:
+                                "100%",
+                              height:
+                                "100%",
+                              objectFit:
+                                "cover",
+                              transition:
+                                "transform .35s ease",
+
+                              "&:hover":
+                                {
+                                  transform:
+                                    "scale(1.04)",
+                                },
+                            }}
+                            onError={(
+                              event
+                            ) => {
+                              event.currentTarget.style.display =
+                                "none";
+                            }}
+                          />
+                        ) : (
+                          <MenuBook
+                            sx={{
+                              fontSize: 75,
+                              color:
+                                "#2E7D32",
+                              opacity:
+                                0.18,
+                            }}
+                          />
+                        )}
+
+                        {/* CATEGORY */}
+
+                        <Chip
+                          label={
+                            category
+                          }
+                          size="small"
+                          sx={{
+                            position:
+                              "absolute",
+                            top: 12,
+                            left: 12,
+                            background:
+                              "rgba(255,255,255,.94)",
+                            color:
+                              "#1B5E20",
+                            fontFamily:
+                              "'Poppins', sans-serif",
+                            fontWeight: 600,
+                            fontSize: 10.5,
+                            backdropFilter:
+                              "blur(8px)",
+                          }}
+                        />
+
+                        {/* FAVORITE */}
+
+                        <IconButton
+                          onClick={(
+                            event
+                          ) =>
+                            handleFavoriteClick(
+                              event,
+                              id
+                            )
+                          }
+                          sx={{
+                            position:
+                              "absolute",
+                            top: 10,
+                            right: 10,
+                            width: 42,
+                            height: 42,
+                            background:
+                              "rgba(255,255,255,.95)",
+                            color:
+                              favorite
+                                ? "#C62828"
+                                : "#49634D",
+                            boxShadow:
+                              "0 5px 16px rgba(0,0,0,.12)",
+                            transition:
+                              "all .2s ease",
+
+                            "&:hover":
+                              {
+                                background:
+                                  "#fff",
+                                transform:
+                                  "scale(1.07)",
+                              },
+                          }}
+                          aria-label={
+                            favorite
+                              ? "Remove from favorites"
+                              : "Add to favorites"
+                          }
+                        >
+                          {favorite ? (
+                            <Favorite />
+                          ) : (
+                            <FavoriteBorder />
+                          )}
+                        </IconButton>
+                      </Box>
+
+                      {/* CONTENT */}
+
+                      <CardContent
+                        sx={{
+                          p: 2.2,
+                        }}
+                      >
+                        <Typography
+                          sx={{
+                            fontFamily:
+                              "'Poppins', sans-serif",
+                            fontWeight: 700,
+                            fontSize: 15,
+                            color:
+                              "#1B2E1C",
+                            lineHeight:
+                              1.4,
+                            display:
+                              "-webkit-box",
+                            WebkitLineClamp: 2,
+                            WebkitBoxOrient:
+                              "vertical",
+                            overflow:
+                              "hidden",
+                            minHeight: 42,
+                          }}
+                        >
+                          {
+                            title
+                          }
+                        </Typography>
+
+                        <Typography
+                          sx={{
+                            fontFamily:
+                              "'Poppins', sans-serif",
+                            color:
+                              "#8A968B",
+                            fontSize: 12.5,
+                            mt: 0.7,
+                            mb: 1.5,
+                            whiteSpace:
+                              "nowrap",
+                            overflow:
+                              "hidden",
+                            textOverflow:
+                              "ellipsis",
+                          }}
+                        >
+                          {
+                            author
+                          }
+                        </Typography>
+
+                        <Box
+                          sx={{
+                            display:
+                              "flex",
+                            alignItems:
+                              "center",
+                            justifyContent:
+                              "space-between",
+                          }}
+                        >
+                          {/* RATING */}
+
+                          <Box
+                            sx={{
+                              display:
+                                "flex",
+                              alignItems:
+                                "center",
+                              gap: 0.4,
+                            }}
+                          >
+                            <Star
+                              sx={{
+                                fontSize: 17,
+                                color:
+                                  "#D6A72C",
+                              }}
+                            />
+
+                            <Typography
+                              sx={{
+                                fontSize: 12,
+                                fontWeight: 600,
+                                color:
+                                  "#68766A",
+                              }}
+                            >
+                              {rating >
+                              0
+                                ? rating.toFixed(
+                                    1
+                                  )
+                                : "New"}
+                            </Typography>
+                          </Box>
+
+                          {/* PRICE */}
+
+                          <Typography
+                            sx={{
+                              fontFamily:
+                                "'Poppins', sans-serif",
+                              fontWeight: 700,
+                              color:
+                                "#2E7D32",
+                              fontSize: 15,
+                            }}
+                          >
+                            {
+                              price
+                            }
+                          </Typography>
+                        </Box>
+
+                        {/* DETAILS */}
+
+                        <Button
+                          fullWidth
+                          onClick={(
+                            event
+                          ) => {
+                            event.stopPropagation();
+
+                            handleBookClick(
+                              id
+                            );
+                          }}
+                          startIcon={
+                            <MenuBook
+                              sx={{
+                                fontSize:
+                                  "17px !important",
+                              }}
+                            />
+                          }
+                          sx={{
+                            mt: 2,
+                            borderRadius: 2.5,
+                            background:
+                              "#F0F7F0",
+                            color:
+                              "#1B5E20",
+                            textTransform:
+                              "none",
+                            fontFamily:
+                              "'Poppins', sans-serif",
+                            fontWeight: 600,
+
+                            "&:hover":
+                              {
+                                background:
+                                  "#E3F0E4",
+                              },
+                          }}
+                        >
+                          View Details
+                        </Button>
+                      </CardContent>
+                    </Card>
+                  );
+                }
+              )}
+            </Box>
           )}
-        </Card>
+
+        {/* EMPTY */}
+
+        {!booksLoading &&
+          !booksError &&
+          featuredBooks.length ===
+            0 && (
+            <Box
+              sx={{
+                textAlign:
+                  "center",
+                py: 8,
+                background:
+                  "#fff",
+                borderRadius: 4,
+                border:
+                  "1px solid #EAF3EA",
+              }}
+            >
+              <MenuBook
+                sx={{
+                  fontSize: 55,
+                  color:
+                    "#A5C8A7",
+                }}
+              />
+
+              <Typography
+                sx={{
+                  mt: 1,
+                  fontFamily:
+                    "'Fraunces', serif",
+                  fontSize: 22,
+                  color:
+                    "#1B2E1C",
+                }}
+              >
+                No books available
+              </Typography>
+
+              <Typography
+                sx={{
+                  mt: 1,
+                  color:
+                    "#8A968B",
+                  fontSize: 13,
+                }}
+              >
+                Books will appear
+                here once they are
+                added to the library.
+              </Typography>
+            </Box>
+          )}
       </Box>
 
-      {/* =========================
+      {/* =================================================
           ABOUT
-      ========================== */}
+      ================================================= */}
 
       <Box
         component="section"
         id="about"
         sx={{
-          background: "#FAF6EC",
+          background:
+            "#FAF6EC",
           py: {
             xs: 6,
             md: 8,
@@ -1563,7 +2222,8 @@ export default function HomePage() {
             maxWidth: 720,
             mx: "auto",
             px: 3,
-            textAlign: "center",
+            textAlign:
+              "center",
           }}
         >
           <FormatQuote
@@ -1571,7 +2231,8 @@ export default function HomePage() {
             sx={{
               fontSize: 34,
               color: "#C9A227",
-              transform: "scaleX(-1)",
+              transform:
+                "scaleX(-1)",
             }}
           />
 
@@ -1584,15 +2245,17 @@ export default function HomePage() {
                 xs: 20,
                 sm: 24,
               },
-              color: "#152E17",
-              lineHeight: 1.5,
+              color:
+                "#152E17",
+              lineHeight:
+                1.5,
               mt: 1,
             }}
           >
-            We started Hiber&Waraq because
-            the best recommendation is still
-            one person telling another about a
-            book that kept them up too late.
+            We believe every reader
+            has a book waiting to
+            change the way they see
+            the world.
           </Typography>
 
           <Typography
@@ -1600,7 +2263,8 @@ export default function HomePage() {
               fontFamily:
                 "'Poppins', sans-serif",
               fontSize: 13.5,
-              color: "#8A7B5E",
+              color:
+                "#8A7B5E",
               mt: 2.5,
             }}
           >
@@ -1609,27 +2273,31 @@ export default function HomePage() {
         </Box>
       </Box>
 
-      {/* =========================
+      {/* =================================================
           NEWSLETTER
-      ========================== */}
+      ================================================= */}
 
       <Box
         sx={{
           background:
             "linear-gradient(150deg,#1B5E20,#123018)",
-          position: "relative",
-          overflow: "hidden",
+          position:
+            "relative",
+          overflow:
+            "hidden",
         }}
       >
         <Box
           aria-hidden="true"
           sx={{
-            position: "absolute",
+            position:
+              "absolute",
             top: -40,
             right: -40,
             width: 200,
             height: 200,
-            borderRadius: "50%",
+            borderRadius:
+              "50%",
             border:
               "1px solid rgba(255,255,255,.1)",
           }}
@@ -1647,7 +2315,8 @@ export default function HomePage() {
               xs: 6,
               md: 7,
             },
-            display: "flex",
+            display:
+              "flex",
             flexDirection: {
               xs: "column",
               md: "row",
@@ -1659,7 +2328,8 @@ export default function HomePage() {
               md: "center",
             },
             gap: 3,
-            position: "relative",
+            position:
+              "relative",
           }}
         >
           <Box>
@@ -1672,7 +2342,8 @@ export default function HomePage() {
                   xs: 22,
                   sm: 26,
                 },
-                color: "#fff",
+                color:
+                  "#fff",
               }}
             >
               One good book, every Sunday.
@@ -1682,23 +2353,26 @@ export default function HomePage() {
               sx={{
                 fontFamily:
                   "'Poppins', sans-serif",
-                color: "#B7CCB8",
+                color:
+                  "#B7CCB8",
                 fontSize: 14,
                 mt: 0.75,
               }}
             >
-              A short note from us, no spam,
-              unsubscribe any time.
+              A short note from us,
+              no spam, unsubscribe
+              any time.
             </Typography>
           </Box>
 
           <Box
             component="form"
-            onSubmit={(e) =>
-              e.preventDefault()
+            onSubmit={(event) =>
+              event.preventDefault()
             }
             sx={{
-              display: "flex",
+              display:
+                "flex",
               gap: 1.25,
               width: {
                 xs: "100%",
@@ -1718,9 +2392,11 @@ export default function HomePage() {
                   sm: 260,
                 },
                 flex: 1,
+
                 "& .MuiOutlinedInput-root":
                   {
-                    background: "#fff",
+                    background:
+                      "#fff",
                     borderRadius: 2.5,
                     fontFamily:
                       "'Poppins', sans-serif",
@@ -1732,16 +2408,20 @@ export default function HomePage() {
               type="submit"
               variant="contained"
               sx={{
-                background: "#fff",
-                color: "#1B5E20",
+                background:
+                  "#fff",
+                color:
+                  "#1B5E20",
                 borderRadius: 2.5,
-                textTransform: "none",
+                textTransform:
+                  "none",
                 fontFamily:
                   "'Poppins', sans-serif",
                 fontWeight: 600,
                 px: 3,
                 whiteSpace:
                   "nowrap",
+
                 "&:hover": {
                   background:
                     "#F1F8F1",
@@ -1754,16 +2434,18 @@ export default function HomePage() {
         </Box>
       </Box>
 
-      {/* =========================
+      {/* =================================================
           FOOTER
-      ========================== */}
+      ================================================= */}
 
       <Box
         component="footer"
         id="contact"
         sx={{
-          background: "#123018",
-          color: "#DCEBDD",
+          background:
+            "#123018",
+          color:
+            "#DCEBDD",
         }}
       >
         <Box
@@ -1778,14 +2460,18 @@ export default function HomePage() {
               xs: 5,
               md: 6,
             },
-            display: "grid",
-            gridTemplateColumns: {
-              xs: "1fr",
-              sm: "1.4fr 1fr 1fr 1fr",
-            },
+            display:
+              "grid",
+            gridTemplateColumns:
+              {
+                xs: "1fr",
+                sm: "1.4fr 1fr 1fr 1fr",
+              },
             gap: 4,
           }}
         >
+          {/* BRAND */}
+
           <Box>
             <Logo dark />
 
@@ -1794,17 +2480,22 @@ export default function HomePage() {
                 fontFamily:
                   "'Poppins', sans-serif",
                 fontSize: 13,
-                color: "#82A386",
+                color:
+                  "#82A386",
                 mt: 2,
                 maxWidth: 260,
-                lineHeight: 1.7,
+                lineHeight:
+                  1.7,
               }}
             >
               An independent bookshop,
-              online. Hand-picked titles,
-              shipped with care.
+              online. Hand-picked
+              titles, ready for every
+              reader.
             </Typography>
           </Box>
+
+          {/* EXPLORE */}
 
           <Box>
             <Typography
@@ -1813,7 +2504,8 @@ export default function HomePage() {
                   "'Poppins', sans-serif",
                 fontWeight: 600,
                 fontSize: 13.5,
-                color: "#fff",
+                color:
+                  "#fff",
                 mb: 1.5,
               }}
             >
@@ -1834,33 +2526,51 @@ export default function HomePage() {
                 path: "/categories",
               },
               {
-                label: "New Arrivals",
-                path: "/books",
+                label: "Favourites",
+                path: "/favourites",
               },
-            ].map((item) => (
-              <Typography
-                key={item.label}
-                component={Link}
-                to={item.path}
-                sx={{
-                  display: "block",
-                  fontFamily:
-                    "'Poppins', sans-serif",
-                  fontSize: 13,
-                  color: "#82A386",
-                  mb: 1,
-                  cursor: "pointer",
-                  textDecoration:
-                    "none",
-                  "&:hover": {
-                    color: "#fff",
-                  },
-                }}
-              >
-                {item.label}
-              </Typography>
-            ))}
+            ].map(
+              (item) => (
+                <Typography
+                  key={
+                    item.label
+                  }
+                  component={
+                    Link
+                  }
+                  to={
+                    item.path
+                  }
+                  sx={{
+                    display:
+                      "block",
+                    fontFamily:
+                      "'Poppins', sans-serif",
+                    fontSize: 13,
+                    color:
+                      "#82A386",
+                    mb: 1,
+                    cursor:
+                      "pointer",
+                    textDecoration:
+                      "none",
+
+                    "&:hover":
+                      {
+                        color:
+                          "#fff",
+                      },
+                  }}
+                >
+                  {
+                    item.label
+                  }
+                </Typography>
+              )
+            )}
           </Box>
+
+          {/* CATEGORIES */}
 
           <Box>
             <Typography
@@ -1869,40 +2579,97 @@ export default function HomePage() {
                   "'Poppins', sans-serif",
                 fontWeight: 600,
                 fontSize: 13.5,
-                color: "#fff",
+                color:
+                  "#fff",
                 mb: 1.5,
               }}
             >
               Categories
             </Typography>
 
-            {[
-              "Fiction",
-              "Self Development",
-              "History",
-              "Children",
-            ].map((l) => (
-              <Typography
-                key={l}
-                onClick={() =>
-                  navigate("/categories")
-                }
-                sx={{
-                  fontFamily:
-                    "'Poppins', sans-serif",
-                  fontSize: 13,
-                  color: "#82A386",
-                  mb: 1,
-                  cursor: "pointer",
-                  "&:hover": {
-                    color: "#fff",
-                  },
-                }}
-              >
-                {l}
-              </Typography>
-            ))}
+            {categories.length >
+            0
+              ? categories
+                  .slice(
+                    0,
+                    4
+                  )
+                  .map(
+                    (
+                      category
+                    ) => (
+                      <Typography
+                        key={
+                          category.id
+                        }
+                        onClick={() =>
+                          navigate(
+                            `/books?category_id=${category.id}`
+                          )
+                        }
+                        sx={{
+                          fontFamily:
+                            "'Poppins', sans-serif",
+                          fontSize: 13,
+                          color:
+                            "#82A386",
+                          mb: 1,
+                          cursor:
+                            "pointer",
+
+                          "&:hover":
+                            {
+                              color:
+                                "#fff",
+                            },
+                        }}
+                      >
+                        {
+                          category.name
+                        }
+                      </Typography>
+                    )
+                  )
+              : [
+                  "Fiction",
+                  "Self Development",
+                  "Science",
+                  "History",
+                ].map(
+                  (name) => (
+                    <Typography
+                      key={
+                        name
+                      }
+                      onClick={() =>
+                        navigate(
+                          "/books"
+                        )
+                      }
+                      sx={{
+                        fontFamily:
+                          "'Poppins', sans-serif",
+                        fontSize: 13,
+                        color:
+                          "#82A386",
+                        mb: 1,
+                        cursor:
+                          "pointer",
+
+                        "&:hover":
+                          {
+                            color:
+                              "#fff",
+                          },
+                      }}
+                    >
+                      {name}
+                    </Typography>
+                  )
+                )}
           </Box>
+
+          {/* CONTACT */}
 
           <Box>
             <Typography
@@ -1911,7 +2678,8 @@ export default function HomePage() {
                   "'Poppins', sans-serif",
                 fontWeight: 600,
                 fontSize: 13.5,
-                color: "#fff",
+                color:
+                  "#fff",
                 mb: 1.5,
               }}
             >
@@ -1923,7 +2691,8 @@ export default function HomePage() {
                 fontFamily:
                   "'Poppins', sans-serif",
                 fontSize: 13,
-                color: "#82A386",
+                color:
+                  "#82A386",
                 mb: 1,
               }}
             >
@@ -1935,7 +2704,8 @@ export default function HomePage() {
                 fontFamily:
                   "'Poppins', sans-serif",
                 fontSize: 13,
-                color: "#82A386",
+                color:
+                  "#82A386",
               }}
             >
               Amman, Jordan
@@ -1950,7 +2720,8 @@ export default function HomePage() {
 
         <Box
           sx={{
-            background: "#0D2413",
+            background:
+              "#0D2413",
           }}
         >
           <Box
@@ -1969,11 +2740,14 @@ export default function HomePage() {
                 fontFamily:
                   "'Poppins', sans-serif",
                 fontSize: 12,
-                color: "#5F7D63",
-                textAlign: "center",
+                color:
+                  "#5F7D63",
+                textAlign:
+                  "center",
               }}
             >
-              © {new Date().getFullYear()}{" "}
+              ©{" "}
+              {new Date().getFullYear()}{" "}
               Hiber&Waraq. All rights reserved.
             </Typography>
           </Box>

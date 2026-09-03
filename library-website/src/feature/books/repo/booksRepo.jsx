@@ -6,20 +6,56 @@ export const bookRepo = {
       params,
     });
 
-    const data = response.data;
+    const responseData = response.data;
 
-    if (Array.isArray(data)) return data;
-    if (Array.isArray(data?.data)) return data.data;
-    if (Array.isArray(data?.books)) return data.books;
-    if (Array.isArray(data?.data?.books)) return data.data.books;
+    // Laravel pagination:
+    // {
+    //   status: "success",
+    //   data: {
+    //      current_page: 1,
+    //      data: [...]
+    //   }
+    // }
 
-    return [];
+    if (Array.isArray(responseData?.data?.data)) {
+      return {
+        books: responseData.data.data,
+        pagination: {
+          currentPage: responseData.data.current_page,
+          lastPage: responseData.data.last_page,
+          perPage: responseData.data.per_page,
+          total: responseData.data.total,
+          nextPageUrl: responseData.data.next_page_url,
+          prevPageUrl: responseData.data.prev_page_url,
+        },
+      };
+    }
+
+    // Fallback لو تغير شكل الـ API
+    if (Array.isArray(responseData?.data)) {
+      return {
+        books: responseData.data,
+        pagination: null,
+      };
+    }
+
+    if (Array.isArray(responseData)) {
+      return {
+        books: responseData,
+        pagination: null,
+      };
+    }
+
+    return {
+      books: [],
+      pagination: null,
+    };
   },
 
   getBookDetails: async (id) => {
     const response = await api.get(`/books/${id}`);
 
-    return response.data?.data ?? response.data;
+    return response.data?.data ?? null;
   },
 
   getTopBorrowedBooks: async () => {
@@ -27,9 +63,13 @@ export const bookRepo = {
 
     const data = response.data;
 
-    if (Array.isArray(data)) return data;
-    if (Array.isArray(data?.data)) return data.data;
-    if (Array.isArray(data?.books)) return data.books;
+    if (Array.isArray(data?.data)) {
+      return data.data;
+    }
+
+    if (Array.isArray(data)) {
+      return data;
+    }
 
     return [];
   },
